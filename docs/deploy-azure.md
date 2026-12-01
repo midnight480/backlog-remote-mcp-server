@@ -12,7 +12,7 @@ Entra ID** as the upstream IdP.
 | IaC | Bicep |
 
 Only those three things (runtime, state, secrets) differ from the AWS and Google
-Cloud deployments. The 158 MCP tools and the OAuth authorization server are shared
+Cloud deployments. The 162 MCP tools and the OAuth authorization server are shared
 through `src/core` and `src/oauth`.
 
 **No connection strings or access keys are used.** Cosmos DB has key auth disabled

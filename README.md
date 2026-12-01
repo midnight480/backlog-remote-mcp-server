@@ -252,7 +252,7 @@ flowchart TB
     subgraph shared["src/core &nbsp;&nbsp; every runtime"]
         direction TB
         CS["create-server.ts<br/><i>tool registration + email allowlist</i>"]
-        TOOLS["tools/ &nbsp;&nbsp; <i>159 MCP tools</i>"]
+        TOOLS["tools/ &nbsp;&nbsp; <i>162 MCP tools</i>"]
         BC["backlog-client.ts<br/><i>space routing + readOnly guard</i>"]
         CS --> TOOLS --> BC
     end
@@ -319,7 +319,7 @@ Business logic is separated from runtime wiring.
 src/
   core/                    Every runtime. Depends only on the MCP SDK and zod
     backlog-client.ts      Backlog API client (including the readOnly guard)
-    tools/                 159 MCP tools (every endpoint in the official API docs)
+    tools/                 162 MCP tools (every endpoint in the official API docs)
     create-server.ts       MCP server assembly and authorization
     credentials.ts         Per-user Backlog keys: parsing and overlay
     credential-envelope.ts Sealing those keys into tokens, so none are stored
@@ -529,7 +529,7 @@ All tools accept an optional `space` parameter:
 | Issue settings | add_issue_type, update_issue_type, delete_issue_type, add_category, update_category, delete_category, update_version_milestone, delete_version_milestone |
 | Custom field | get_custom_fields, add_custom_field, update_custom_field, delete_custom_field, add_custom_field_item, update_custom_field_item, delete_custom_field_item |
 | File / Attachment | get_shared_files, get_shared_file, get_project_disk_usage, post_attachment, get_issue_attachments, get_issue_attachment, delete_issue_attachment |
-| Document | get_documents_count, get_documents, get_document_tree, get_document, add_document, delete_document, get_document_attachment, get_document_comments, add_document_tags, remove_document_tags |
+| Document | get_documents_count, get_documents, get_document_tree, get_document, add_document, update_document, update_document_content, add_document_attachment, delete_document, get_document_attachment, get_document_comments, add_document_tags, remove_document_tags |
 | Wiki | get_wiki_pages, get_wikis_count, get_wiki, add_wiki, update_wiki, delete_wiki, get_wiki_tags, get_wiki_history, get_wiki_stars, get_wiki_attachments, add_wiki_attachments, get_wiki_attachment, delete_wiki_attachment, get_wiki_shared_files, link_wiki_shared_files, unlink_wiki_shared_file |
 | Git / Pull request | get_git_repositories, get_git_repository, get_pull_requests, get_pull_request, add_pull_request, update_pull_request, get_pull_request_comments, add_pull_request_comment, count_pull_requests, count_pull_request_comments, update_pull_request_comment, get_pull_request_attachments, get_pull_request_attachment, delete_pull_request_attachment |
 | Notification | get_notifications, get_notifications_count, reset_unread_notification_count, mark_notification_as_read |
@@ -543,7 +543,7 @@ Tool parameters follow the [official Backlog API v2 docs](https://developer.nula
 
 - **Not in the official docs**: `add_user` / `update_user` / `delete_user`, `add_team` / `update_team` / `delete_team`, and `statusId` on `update_pull_request` are absent from the current docs. They are kept for existing users, and their descriptions say so.
 - **Wiki**: since 2026-07-14, new spaces cannot use Wiki and new projects have it disabled by default. Use the Document tools for new work.
-- **Document**: Backlog has no Document update API yet, so only create, read, delete and tag add/remove are supported.
+- **Document**: `update_document_content` replaces the whole body. Fetch the current `plain` with `get_document`, edit it, and send the full Markdown back. Guests cannot use the Document update APIs.
 
 ## Security
 

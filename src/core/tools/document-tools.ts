@@ -11,6 +11,7 @@ import {
 	callBacklogApi,
 	callBacklogApiBinary,
 	callBacklogApiForm,
+	callBacklogApiUpload,
 	resolveSpace,
 } from "../backlog-client";
 import { binaryToContent } from "./file-tools";
@@ -146,6 +147,67 @@ export function registerDocumentTools(server: McpServer, config: BacklogSpacesCo
 	);
 
 	server.tool(
+		"update_document",
+		"Updates the title and/or emoji of a document (PATCH /documents/:documentId). " +
+			"At least one of title or emoji is required; parameters left out are unchanged. " +
+			"An empty string clears the title or removes the emoji. Does not change the body; use update_document_content for that. " +
+			"Only documents in projects the user belongs to can be updated; guests cannot use this API.",
+		{
+			space: z.string().optional().describe("Space name. Uses default if omitted."),
+			documentId: z.string().describe("Document ID."),
+			title: z.string().optional().describe("New title. An empty string clears the title."),
+			emoji: z
+				.string()
+				.optional()
+				.describe(
+					"New emoji shown alongside the title (a single emoji character, e.g. 📝). An empty string removes it. " +
+						"Backlog rejects emoji outside its own set with 400 msg.invalid.emoji.",
+				),
+		},
+		async ({ space: spaceName, documentId, title, emoji }) => {
+			if (title === undefined && emoji === undefined) {
+				throw new Error("Specify at least one of title or emoji.");
+			}
+			const spaceConfig = resolveSpace(config, spaceName);
+			const body: Record<string, unknown> = {};
+			if (title !== undefined) body.title = title;
+			if (emoji !== undefined) body.emoji = emoji;
+			return asText(
+				await callBacklogApiForm(spaceConfig, {
+					method: "PATCH",
+					path: `/documents/${encodeURIComponent(documentId)}`,
+					body,
+				}),
+			);
+		},
+	);
+
+	server.tool(
+		"update_document_content",
+		"Replaces the whole body of a document with Markdown (PATCH /documents/:documentId/content). " +
+			"The existing body is overwritten, not appended to: to edit, call get_document first, change its `plain` " +
+			"(Markdown) and send the full result as `content`. If the Markdown cannot be converted without losing content, " +
+			"the request is rejected and the document is left unchanged (the reason is in moreInfo of the error). " +
+			"The response's `plain` is the saved body re-exported as Markdown and may differ from what was sent; " +
+			"`code` is NO_CHANGE when the content was identical, null when the document was updated.",
+		{
+			space: z.string().optional().describe("Space name. Uses default if omitted."),
+			documentId: z.string().describe("Document ID."),
+			content: z.string().describe("The complete new body, in Markdown."),
+		},
+		async ({ space: spaceName, documentId, content }) => {
+			const spaceConfig = resolveSpace(config, spaceName);
+			return asText(
+				await callBacklogApiForm(spaceConfig, {
+					method: "PATCH",
+					path: `/documents/${encodeURIComponent(documentId)}/content`,
+					body: { content },
+				}),
+			);
+		},
+	);
+
+	server.tool(
 		"delete_document",
 		"Deletes a document (DELETE /documents/:documentId). Requires the Administrator or Project Administrator role.",
 		{
@@ -176,6 +238,33 @@ export function registerDocumentTools(server: McpServer, config: BacklogSpacesCo
 			return binaryToContent(
 				await callBacklogApiBinary(spaceConfig, {
 					path: `/documents/${encodeURIComponent(documentId)}/attachments/${attachmentId}`,
+				}),
+			);
+		},
+	);
+
+	server.tool(
+		"add_document_attachment",
+		"Attaches a file to a document (POST /documents/:documentId/attachments, multipart/form-data). " +
+			"Unlike Wiki, no prior post_attachment is needed: the file is sent directly. Max 4MB decoded.",
+		{
+			space: z.string().optional().describe("Space name. Uses default if omitted."),
+			documentId: z.string().describe("Document ID."),
+			filename: z.string().describe("File name including extension."),
+			contentBase64: z.string().describe("File content, base64 encoded. Max 4MB decoded."),
+			contentType: z
+				.string()
+				.optional()
+				.describe("MIME type. Defaults to application/octet-stream."),
+		},
+		async ({ space: spaceName, documentId, filename, contentBase64, contentType }) => {
+			const spaceConfig = resolveSpace(config, spaceName);
+			return asText(
+				await callBacklogApiUpload(spaceConfig, {
+					path: `/documents/${encodeURIComponent(documentId)}/attachments`,
+					filename,
+					contentBase64,
+					contentType,
 				}),
 			);
 		},
