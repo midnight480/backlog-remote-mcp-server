@@ -319,6 +319,30 @@ if (WRITE) {
 			if (accepted) record("OK", "add_document (emoji)", `${accepted}${tried.length ? ` / 拒否: ${tried.join(", ")}` : ""}`);
 			else record("WARN", "add_document (emoji)", `どの候補も拒否された: ${tried.join(", ")}`);
 		}
+		await check("update_document (タイトルを変えて戻す)", async () => {
+			const renamed = await call("update_document", { documentId: parent.id, title: `${title} renamed` });
+			assert(renamed.title === `${title} renamed`, `タイトルが変わらない: ${renamed.title}`);
+			await call("update_document", { documentId: parent.id, title });
+		});
+		await check("update_document_content (本文を置き換え → 同じ内容で NO_CHANGE)", async () => {
+			const next = `# 見出し\n\n${marker} updated`;
+			const updated = await call("update_document_content", { documentId: parent.id, content: next });
+			assert(String(updated.plain ?? "").includes(`${marker} updated`), "本文が更新されていない");
+			const again = await call("update_document_content", { documentId: parent.id, content: updated.plain });
+			assert(again.code === "NO_CHANGE", `NO_CHANGE にならない: ${again.code}`);
+		});
+		await check("add_document_attachment → get_document_attachment", async () => {
+			const text = `smoke attachment ${stamp}`;
+			const att = await call("add_document_attachment", {
+				documentId: parent.id,
+				filename: "smoke.txt",
+				contentBase64: Buffer.from(text).toString("base64"),
+				contentType: "text/plain",
+			});
+			assert(typeof att?.id === "number", "添付 ID が返らない");
+			const doc = await call("get_document", { documentId: parent.id });
+			assert((doc.attachments ?? []).some((a: any) => a.id === att.id), "get_document に添付が出ない");
+		});
 		await check("add_document_tags → get_document → remove_document_tags", async () => {
 			const tag = `smoke-${stamp}`;
 			await call("add_document_tags", { documentId: parent.id, tagNames: [tag] });

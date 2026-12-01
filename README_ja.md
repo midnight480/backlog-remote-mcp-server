@@ -252,7 +252,7 @@ flowchart TB
     subgraph shared["src/core &nbsp;&nbsp; 全実行環境で共通"]
         direction TB
         CS["create-server.ts<br/><i>ツール登録 + 許可リスト判定</i>"]
-        TOOLS["tools/ &nbsp;&nbsp; <i>MCP ツール 159 個</i>"]
+        TOOLS["tools/ &nbsp;&nbsp; <i>MCP ツール 162 個</i>"]
         BC["backlog-client.ts<br/><i>スペース振り分け + readOnly ガード</i>"]
         CS --> TOOLS --> BC
     end
@@ -318,7 +318,7 @@ GET 以外を拒否するため、個々のツール実装に穴があっても�
 src/
   core/                    全実行環境で共通。MCP SDK と zod にしか依存しない
     backlog-client.ts      Backlog API クライアント (readOnly ガードもここ)
-    tools/                 MCP ツール 159 個 (公式 API ドキュメントの全エンドポイント)
+    tools/                 MCP ツール 162 個 (公式 API ドキュメントの全エンドポイント)
     create-server.ts       MCP サーバの組み立てと認可判定
     credentials.ts         利用者ごとの Backlog キーの解析と重ね合わせ
     credential-envelope.ts キーをトークンに封じる処理 (保存しないための仕組み)
@@ -526,7 +526,7 @@ Inspector画面で `https://<MCP_HOSTNAME>/mcp` を入力し、OAuth Settingsか
 | Issue settings | add_issue_type, update_issue_type, delete_issue_type, add_category, update_category, delete_category, update_version_milestone, delete_version_milestone |
 | Custom field | get_custom_fields, add_custom_field, update_custom_field, delete_custom_field, add_custom_field_item, update_custom_field_item, delete_custom_field_item |
 | File / Attachment | get_shared_files, get_shared_file, get_project_disk_usage, post_attachment, get_issue_attachments, get_issue_attachment, delete_issue_attachment |
-| Document | get_documents_count, get_documents, get_document_tree, get_document, add_document, delete_document, get_document_attachment, get_document_comments, add_document_tags, remove_document_tags |
+| Document | get_documents_count, get_documents, get_document_tree, get_document, add_document, update_document, update_document_content, add_document_attachment, delete_document, get_document_attachment, get_document_comments, add_document_tags, remove_document_tags |
 | Wiki | get_wiki_pages, get_wikis_count, get_wiki, add_wiki, update_wiki, delete_wiki, get_wiki_tags, get_wiki_history, get_wiki_stars, get_wiki_attachments, add_wiki_attachments, get_wiki_attachment, delete_wiki_attachment, get_wiki_shared_files, link_wiki_shared_files, unlink_wiki_shared_file |
 | Git / Pull request | get_git_repositories, get_git_repository, get_pull_requests, get_pull_request, add_pull_request, update_pull_request, get_pull_request_comments, add_pull_request_comment, count_pull_requests, count_pull_request_comments, update_pull_request_comment, get_pull_request_attachments, get_pull_request_attachment, delete_pull_request_attachment |
 | Notification | get_notifications, get_notifications_count, reset_unread_notification_count, mark_notification_as_read |
@@ -540,7 +540,7 @@ Inspector画面で `https://<MCP_HOSTNAME>/mcp` を入力し、OAuth Settingsか
 
 - **公式ドキュメントに載っていないもの**: `add_user` / `update_user` / `delete_user`、`add_team` / `update_team` / `delete_team`、`update_pull_request` の `statusId` は、現在の公式ドキュメントにありません。既存の利用者のために残しており、ツールの説明にもその旨を書いています。
 - **Wiki**: 2026-07-14 以降、新しいスペースでは Wiki が使えず、新しいプロジェクトでも既定で無効です。新しく使う場合は Document 系のツールを使ってください。
-- **Document**: Backlog に Document の更新 API がまだ無いため、作成・取得・削除・タグの付け外しだけに対応しています。
+- **Document**: `update_document_content` は本文全体を置き換えます。`get_document` で今の `plain` を取り、編集してから Markdown 全体を送ってください。ゲストは Document の更新 API を使えません。
 
 ## セキュリティ
 

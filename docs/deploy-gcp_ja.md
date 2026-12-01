@@ -12,7 +12,7 @@ Cloud Run 上で Backlog Remote MCP Server を動かします。認証は **Goog
 | IaC | Terraform |
 
 AWS 版との違いは、この 3 つ (実行環境・状態保存・シークレット) だけです。
-158 個の MCP ツールと OAuth 認可サーバは `src/core` と `src/oauth` を共有しています。
+162 個の MCP ツールと OAuth 認可サーバは `src/core` と `src/oauth` を共有しています。
 
 ## 必要なもの
 

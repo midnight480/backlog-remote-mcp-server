@@ -340,7 +340,7 @@ export async function callBacklogApiBinary(
 }
 
 /**
- * multipart/form-data でファイルを送る (POST /space/attachment, Wiki 添付)。
+ * multipart/form-data でファイルを送る (POST /space/attachment, Wiki 添付, Document 添付)。
  * MCP クライアントからはテキストしか渡せないため、本体は base64 で受け取る。
  */
 export async function callBacklogApiUpload(

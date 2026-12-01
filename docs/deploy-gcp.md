@@ -12,7 +12,7 @@ upstream IdP.
 | IaC | Terraform |
 
 Only those three things (runtime, state, secrets) differ from the AWS deployment.
-The 158 MCP tools and the OAuth authorization server are shared through `src/core`
+The 162 MCP tools and the OAuth authorization server are shared through `src/core`
 and `src/oauth`.
 
 ## Prerequisites
