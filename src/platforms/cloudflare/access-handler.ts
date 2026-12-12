@@ -50,7 +50,20 @@ export async function handleAccessRequest(
 	const { pathname, searchParams } = new URL(request.url);
 
 	if (request.method === "GET" && pathname === "/authorize") {
-		const oauthReqInfo = await env.OAUTH_PROVIDER.parseAuthRequest(request);
+		// 未登録のクライアントや、登録と合わないリダイレクト先などは
+		// parseAuthRequest が例外を投げる。利用者の入力の誤りなので 400 で返す。
+		// リダイレクト先が検証できていないため、クライアントへは戻さない。
+		let oauthReqInfo: AuthRequest;
+		try {
+			oauthReqInfo = await env.OAUTH_PROVIDER.parseAuthRequest(request);
+		} catch (error) {
+			console.warn("GET /authorize rejected:", error);
+			return new OAuthError(
+				"invalid_request",
+				"The authorization request is invalid. Check client_id, redirect_uri and the other parameters.",
+				400,
+			).toResponse();
+		}
 		const { clientId } = oauthReqInfo;
 		if (!clientId) {
 			return new Response("Invalid request", { status: 400 });
