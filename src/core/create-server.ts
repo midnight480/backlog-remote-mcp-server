@@ -56,23 +56,33 @@ export interface CreateServerOptions {
 	clientSpaces?: ClientSpaces;
 }
 
-/** ALLOWED_EMAILS を小文字化した Set に変換する。不正なJSONは空集合として扱う。 */
-export function parseAllowedEmails(raw?: string): Set<string> {
+/**
+ * ALLOWED_EMAILS を小文字化した Set に変換する。
+ * 不正な値 (JSON として壊れている、配列でない、文字列以外を含む) は null を返す。
+ * null は isAccessDenied で「全員拒否」として扱う。設定ミスで認可境界が
+ * 消える (全員通る) ことを防ぐため、壊れた設定は必ず閉じる側に倒す。
+ */
+export function parseAllowedEmails(raw?: string): Set<string> | null {
 	try {
 		const parsed = JSON.parse(raw || "[]");
-		if (!Array.isArray(parsed)) return new Set();
-		return new Set(parsed.map((e: string) => String(e).toLowerCase()));
+		if (!Array.isArray(parsed)) return null;
+		if (!parsed.every((e) => typeof e === "string")) return null;
+		return new Set(parsed.map((e: string) => e.trim().toLowerCase()));
 	} catch {
-		return new Set();
+		return null;
 	}
 }
 
 /**
- * 許可リストが設定されており、かつユーザーがそこに含まれない場合に true。
- * 許可リストが空のときは制限なしとして扱う (既存の挙動を維持)。
+ * ユーザーを拒否すべきなら true。
+ * - 設定が壊れている (null) なら全員拒否する。
+ * - 許可リストが空のときは制限なしとして扱う (既存の挙動を維持)。
+ * - メールアドレスが空のユーザーは、許可リストがある限り通さない。
  */
-export function isAccessDenied(allowedEmails: Set<string>, userEmail: string): boolean {
-	return allowedEmails.size > 0 && !allowedEmails.has(userEmail);
+export function isAccessDenied(allowedEmails: Set<string> | null, userEmail: string): boolean {
+	if (allowedEmails === null) return true;
+	if (allowedEmails.size === 0) return false;
+	return !userEmail || !allowedEmails.has(userEmail.toLowerCase());
 }
 
 /**

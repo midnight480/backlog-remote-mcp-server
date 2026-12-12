@@ -11,6 +11,7 @@ import {
 	clearEnvelopeCookie,
 	attach,
 } from "../../core/credential-envelope";
+import { isAccessDenied, parseAllowedEmails } from "../../core/create-server";
 import { spacesNeedingUserKey } from "../../core/credentials";
 import {
 	addApprovedClient,
@@ -38,15 +39,6 @@ function getCredentialSpaces(env: Env): string[] {
 		return spacesNeedingUserKey(env.BACKLOG_SPACES_CONFIG);
 	} catch {
 		return [];
-	}
-}
-
-function getAllowedEmails(env: Env): Set<string> {
-	try {
-		const emails = JSON.parse(env.ALLOWED_EMAILS || "[]");
-		return new Set(emails.map((e: string) => e.toLowerCase()));
-	} catch {
-		return new Set();
 	}
 }
 
@@ -155,7 +147,8 @@ export async function handleAccessRequest(
 			if (error instanceof OAuthError) {
 				return error.toResponse();
 			}
-			return new Response(`Internal server error: ${error.message}`, { status: 500 });
+			// 内部の例外メッセージは外へ出さない (ログにだけ残す)
+			return new Response("Internal server error", { status: 500 });
 		}
 	}
 
@@ -190,12 +183,23 @@ export async function handleAccessRequest(
 			return errResponse;
 		}
 
-		const idTokenClaims = await verifyToken(env, idToken);
-		const userEmail = (idTokenClaims.email as string || "").toLowerCase();
+		let idTokenClaims: Record<string, unknown>;
+		try {
+			idTokenClaims = await verifyToken(env, idToken);
+		} catch (error) {
+			console.error("ID token verification failed:", error);
+			return new Response("Invalid ID token", { status: 401 });
+		}
+		const userEmail = (typeof idTokenClaims.email === "string" ? idTokenClaims.email : "")
+			.trim()
+			.toLowerCase();
+		if (!userEmail || typeof idTokenClaims.sub !== "string" || !idTokenClaims.sub) {
+			return new Response("ID token lacks email or subject", { status: 401 });
+		}
 
 		// Enforce email allowlist
-		const allowedEmails = getAllowedEmails(env);
-		if (allowedEmails.size > 0 && !allowedEmails.has(userEmail)) {
+		// 判定は core と同じロジックを使う。壊れた設定は全員拒否になる。
+		if (isAccessDenied(parseAllowedEmails(env.ALLOWED_EMAILS), userEmail)) {
 			return new Response(
 				JSON.stringify({
 					error: "access_denied",
@@ -298,8 +302,12 @@ function parseJWT(token: string) {
 	};
 }
 
-async function verifyToken(env: Env, token: string) {
+async function verifyToken(env: Env, token: string): Promise<Record<string, unknown>> {
 	const jwt = parseJWT(token);
+	// 鍵は RS256 で取り込むので、ヘッダの alg もそれに限る
+	if (jwt.header?.alg !== "RS256" || typeof jwt.header?.kid !== "string") {
+		throw new Error("Unexpected JWT header");
+	}
 	const key = await fetchAccessPublicKey(env, jwt.header.kid);
 
 	const verified = await crypto.subtle.verify(
@@ -314,8 +322,12 @@ async function verifyToken(env: Env, token: string) {
 	}
 
 	const claims = jwt.payload;
+	if (!claims || typeof claims !== "object") {
+		throw new Error("Invalid token payload");
+	}
 	const now = Math.floor(Date.now() / 1000);
-	if (claims.exp < now) {
+	// exp が無い・数値でないトークンは期限切れと同じ扱いにする
+	if (typeof claims.exp !== "number" || claims.exp < now) {
 		throw new Error("Expired token");
 	}
 

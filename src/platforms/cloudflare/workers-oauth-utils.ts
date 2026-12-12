@@ -230,6 +230,24 @@ export function renderApprovalDialog(request: Request, options: ApprovalDialogOp
 	const encodedState = btoa(JSON.stringify(state));
 	const serverName = sanitizeText(server.name);
 	const clientName = client?.clientName ? sanitizeText(client.clientName) : "Unknown MCP Client";
+	// クライアント名は動的登録で誰でも自由に名乗れる。本当の行き先は
+	// リダイレクト先なので、同意する前に利用者が確認できるよう必ず表示する。
+	const redirectUri =
+		typeof state?.oauthReqInfo?.redirectUri === "string" ? state.oauthReqInfo.redirectUri : "";
+	let redirectHost = "";
+	try {
+		redirectHost = redirectUri ? new URL(redirectUri).host : "";
+	} catch {
+		redirectHost = "";
+	}
+	const redirectNotice = redirectUri
+		? `<div class="redirect">
+<p>After you approve, access will be sent to:</p>
+<p class="host">${sanitizeText(redirectHost || redirectUri)}</p>
+<p class="full">${sanitizeText(redirectUri)}</p>
+<p class="warn">Only approve if you recognise this destination. Anyone can register a client with any name.</p>
+</div>`
+		: "";
 
 	// キーはこのサーバに保存されない。入力欄を出すのは、ヘッダを設定できない
 	// クライアントでも本人のキーを渡せるようにするため。
@@ -266,6 +284,11 @@ h2 { font-size: 1.1rem; font-weight: 400; text-align: center; }
 .btn { padding: 0.75rem 1.5rem; border-radius: 6px; font-weight: 500; cursor: pointer; border: none; font-size: 1rem; }
 .btn-primary { background: #0070f3; color: #fff; }
 .btn-secondary { background: transparent; border: 1px solid #e5e7eb; }
+.redirect { margin-top: 1rem; padding: .9rem 1rem; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; }
+.redirect p { margin: 0 0 .35rem; font-size: .85rem; }
+.redirect .host { font-size: 1.05rem; font-weight: 600; word-break: break-all; }
+.redirect .full { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #6b7280; word-break: break-all; }
+.redirect .warn { margin: 0; color: #92400e; }
 .keys { margin-top: 1.5rem; border-top: 1px solid #e5e7eb; padding-top: 1.25rem; }
 .keys h3 { font-size: 1rem; margin: 0 0 .5rem; }
 .keys p { font-size: .85rem; color: #6b7280; margin: 0 0 1rem; }
@@ -279,6 +302,7 @@ h2 { font-size: 1.1rem; font-weight: 400; text-align: center; }
 <h1>${serverName}</h1>
 <h2><strong>${clientName}</strong> is requesting access</h2>
 <p>This MCP Client is requesting authorization. If you approve, you will be redirected to complete authentication.</p>
+${redirectNotice}
 <form method="post" action="${new URL(request.url).pathname}">
 <input type="hidden" name="state" value="${encodedState}">
 <input type="hidden" name="csrf_token" value="${csrfToken}">
